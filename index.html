@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>primordial · 原始汤 — 粒子生命人工生命实验室</title>
+<style>
+  :root{
+    --bg:#05060c; --panel:rgba(16,19,32,.86); --line:rgba(120,140,255,.16);
+    --txt:#dfe4ff; --dim:#8b93b8; --acc:#6ee7b7; --acc2:#7aa2ff;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--txt);
+    font-family:"Segoe UI","Microsoft YaHei",system-ui,sans-serif}
+  #stage{position:fixed;inset:0 340px 0 0}
+  canvas{display:block;width:100%;height:100%;cursor:crosshair}
+  #hud{position:absolute;left:14px;top:12px;pointer-events:none;font-size:12px;color:var(--dim);
+    text-shadow:0 1px 4px #000;line-height:1.7}
+  #hud b{color:var(--acc);font-weight:600}
+  #title{position:absolute;left:14px;bottom:12px;pointer-events:none}
+  #title h1{font-size:20px;font-weight:700;letter-spacing:.5px;
+    background:linear-gradient(90deg,#6ee7b7,#7aa2ff,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #title p{font-size:11px;color:var(--dim);margin-top:2px}
+  #panel{position:fixed;top:0;right:0;bottom:0;width:340px;background:var(--panel);
+    backdrop-filter:blur(14px);border-left:1px solid var(--line);overflow-y:auto;padding:16px 16px 24px}
+  #panel::-webkit-scrollbar{width:6px}#panel::-webkit-scrollbar-thumb{background:#2a3050;border-radius:3px}
+  .sec{margin-bottom:14px}
+  .sec h2{font-size:11px;color:var(--dim);letter-spacing:2px;margin-bottom:8px;font-weight:600}
+  .row{display:flex;align-items:center;gap:8px;margin-bottom:7px;font-size:12px}
+  .row label{width:76px;color:var(--dim);flex:none}
+  .row output{width:44px;text-align:right;color:var(--acc);font-variant-numeric:tabular-nums;flex:none}
+  input[type=range]{flex:1;accent-color:var(--acc2);height:14px}
+  .btns{display:flex;flex-wrap:wrap;gap:6px}
+  button{background:#1b2138;border:1px solid var(--line);color:var(--txt);font-size:12px;
+    padding:6px 10px;border-radius:8px;cursor:pointer;transition:.15s}
+  button:hover{background:#252c4a;border-color:var(--acc2)}
+  button.on{background:#173a2e;border-color:var(--acc);color:var(--acc)}
+  select{background:#1b2138;border:1px solid var(--line);color:var(--txt);border-radius:8px;
+    padding:5px 8px;font-size:12px;width:100%}
+  #matrix{display:grid;gap:3px;justify-content:start;margin-top:4px}
+  .mcell{width:26px;height:26px;border-radius:6px;cursor:ns-resize;border:1px solid rgba(255,255,255,.06)}
+  .mlab{width:26px;height:26px;display:flex;align-items:center;justify-content:center}
+  .dot{width:12px;height:12px;border-radius:50%}
+  #hint{font-size:11px;color:var(--dim);line-height:1.8;margin-top:10px;border-top:1px solid var(--line);padding-top:10px}
+  #hint a{color:var(--acc2);text-decoration:none}
+  kbd{background:#1b2138;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:10px}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="hud"></div>
+  <div id="title"><h1>primordial · 原始汤</h1><p>Particle Life 人工生命实验室 — 简单规则，涌现生命</p></div>
+</div>
+<div id="panel">
+  <div class="sec"><h2>预设生态</h2>
+    <select id="preset">
+      <option value="soup">原始汤 · 随机涌现</option>
+      <option value="chain">捕食链 · 追逐逃亡</option>
+      <option value="cells">细胞团 · 自聚分裂</option>
+      <option value="web">共生网 · 对称互惠</option>
+      <option value="ring">追猎环 · 旋转蛇群</option>
+    </select>
+  </div>
+  <div class="sec"><h2>世界参数</h2>
+    <div class="row"><label>粒子数</label><input type="range" id="pN" min="400" max="6000" step="100" value="2200"><output id="oN"></output></div>
+    <div class="row"><label>物种数</label><input type="range" id="pK" min="2" max="8" step="1" value="6"><output id="oK"></output></div>
+    <div class="row"><label>作用半径</label><input type="range" id="pR" min="30" max="180" step="5" value="90"><output id="oR"></output></div>
+    <div class="row"><label>斥力核心</label><input type="range" id="pB" min="10" max="60" step="1" value="30"><output id="oB"></output></div>
+    <div class="row"><label>力度</label><input type="range" id="pF" min="100" max="2400" step="50" value="800"><output id="oF"></output></div>
+    <div class="row"><label>速度半衰</label><input type="range" id="pH" min="2" max="40" step="1" value="10"><output id="oH"></output></div>
+    <div class="row"><label>时间流速</label><input type="range" id="pS" min="20" max="300" step="10" value="100"><output id="oS"></output></div>
+    <div class="row"><label>拖尾</label><input type="range" id="pT" min="5" max="60" step="1" value="25"><output id="oT"></output></div>
+  </div>
+  <div class="sec"><h2>吸引矩阵（行→列，拖拽调节）</h2><div id="matrix"></div></div>
+  <div class="sec"><h2>操作</h2>
+    <div class="btns">
+      <button id="bPause">暂停</button><button id="bRand">随机矩阵</button><button id="bReset">重置粒子</button>
+      <button id="bShot">截图 PNG</button><button id="bExp">导出参数</button><button id="bImp">导入参数</button>
+      <button id="bLink">复制种子链接</button>
+    </div>
+    <input type="file" id="fImp" accept=".json" style="display:none">
+  </div>
+  <div id="hint">
+    鼠标左键拖拽＝吸引粒子，右键拖拽＝驱散粒子。<br>
+    快捷键：<kbd>空格</kbd> 暂停 · <kbd>R</kbd> 随机矩阵 · <kbd>S</kbd> 截图。<br>
+    矩阵格：绿＝吸引，红＝排斥，上下拖拽改强度。<br>
+    文献：Ventrella《Clusters》; Mohr《Particle Life》;<br>
+    Chan《Lenia》<a href="https://arxiv.org/abs/1812.05433" target="_blank">arXiv:1812.05433</a> ·
+    <a href="https://arxiv.org/abs/2506.08569" target="_blank">Flow-Lenia</a><br>
+    MIT License · github.com/Jerrynonename/primordial
+  </div>
+</div>
+<script>
+"use strict";
+/* ============ 状态 ============ */
+const COLORS = ["#ff5d73","#ffb454","#ffe66d","#6ee7b7","#4cc9f0","#7aa2ff","#c77dff","#f472b6"];
+const cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+let W=0, H=0, N=2200, K=6, RMAX=90, BETA=0.30, FORCE=800, HALF=0.10, SPEED=1.0, TRAIL=0.25;
+let A=[], px=[], py=[], vx=[], vy=[], sp=[];
+let paused=false, mouse={on:false,x:0,y:0,mode:1};
+let cols=0, rows=0, heads=null, nexts=null;
+const sprites=[];
+
+/* ============ 工具 ============ */
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>v<a?a:(v>b?b:v);
+function wrapD(d,s){ if(d> s*0.5) d-=s; else if(d<-s*0.5) d+=s; return d; }
+function makeSprites(){
+  sprites.length=0;
+  for(let k=0;k<8;k++){
+    const c=document.createElement("canvas"); c.width=c.height=32;
+    const g=c.getContext("2d"), gr=g.createRadialGradient(16,16,0,16,16,16);
+    gr.addColorStop(0,COLORS[k]); gr.addColorStop(0.35,COLORS[k]+"cc"); gr.addColorStop(1,COLORS[k]+"00");
+    g.fillStyle=gr; g.fillRect(0,0,32,32); sprites.push(c);
+  }
+}
+function resize(){
+  W=cv.width=cv.clientWidth; H=cv.height=cv.clientHeight;
+  ctx.fillStyle="#05060c"; ctx.fillRect(0,0,W,H);
+  cols=Math.max(1,Math.ceil(W/RMAX)); rows=Math.max(1,Math.ceil(H/RMAX));
+  heads=new Int32Array(cols*rows);
+  for(let i=0;i<N;i++){ px[i]=((px[i]%W)+W)%W; py[i]=((py[i]%H)+H)%H; }
+}
+function initParticles(){
+  px=new Float32Array(N); py=new Float32Array(N); vx=new Float32Array(N); vy=new Float32Array(N); sp=new Uint8Array(N);
+  nexts=new Int32Array(N);
+  for(let i=0;i<N;i++){ px[i]=Math.random()*W; py[i]=Math.random()*H; vx[i]=0; vy[i]=0; sp[i]=i%K; }
+  ctx.fillStyle="#05060c"; ctx.fillRect(0,0,W,H);
+}
+function setK(k){
+  const old=A; K=k; A=[];
+  for(let i=0;i<K;i++){ A.push([]); for(let j=0;j<K;j++) A[i].push(old[i]&&old[i][j]!==undefined?old[i][j]:rnd(-1,1)); }
+  for(let i=0;i<N;i++) sp[i]=i%K;
+  buildMatrixUI();
+}
+/* ============ 预设 ============ */
+function preset(name){
+  A=[];
+  for(let i=0;i<K;i++){ A.push([]); for(let j=0;j<K;j++) A[i].push(0); }
+  if(name==="soup"){ for(let i=0;i<K;i++)for(let j=0;j<K;j++) A[i][j]=rnd(-1,1); }
+  else if(name==="chain"){ for(let i=0;i<K;i++){ A[i][(i+1)%K]=1; A[(i+1)%K][i]=-1; A[i][i]=0.3; } }
+  else if(name==="cells"){ for(let i=0;i<K;i++)for(let j=0;j<K;j++) A[i][j]= i===j?0.75:-0.18; }
+  else if(name==="web"){ for(let i=0;i<K;i++)for(let j=i;j<K;j++){ const v=rnd(-0.2,1); A[i][j]=v; A[j][i]=v; } }
+  else if(name==="ring"){ for(let i=0;i<K;i++){ A[i][i]=0.6; A[i][(i+1)%K]=0.9; A[i][(i+K-1)%K]=-0.4; } }
+  buildMatrixUI();
+}
+/* ============ 矩阵 UI ============ */
+const mEl=document.getElementById("matrix");
+function cellColor(v){
+  if(v>0) return "rgba(60,220,130,"+(0.12+0.75*v).toFixed(2)+")";
+  if(v<0) return "rgba(255,80,90,"+(0.12+0.75*(-v)).toFixed(2)+")";
+  return "rgba(120,130,170,0.10)";
+}
+function buildMatrixUI(){
+  mEl.innerHTML=""; mEl.style.gridTemplateColumns="repeat("+(K+1)+",26px)";
+  mEl.appendChild(document.createElement("div"));
+  for(let j=0;j<K;j++){ const d=document.createElement("div"); d.className="mlab";
+    d.innerHTML='<span class="dot" style="background:'+COLORS[j]+'"></span>'; mEl.appendChild(d); }
+  for(let i=0;i<K;i++){
+    const lab=document.createElement("div"); lab.className="mlab";
+    lab.innerHTML='<span class="dot" style="background:'+COLORS[i]+'"></span>'; mEl.appendChild(lab);
+    for(let j=0;j<K;j++){
+      const c=document.createElement("div"); c.className="mcell";
+      const paint=()=>{ c.style.background=cellColor(A[i][j]); c.title="物种"+(i+1)+" → 物种"+(j+1)+"："+A[i][j].toFixed(2); };
+      paint();
+      c.addEventListener("pointerdown",e=>{
+        e.preventDefault(); c.setPointerCapture(e.pointerId);
+        const y0=e.clientY, v0=A[i][j];
+        const move=ev=>{ A[i][j]=clamp(v0+(y0-ev.clientY)/100,-1,1); paint(); };
+        const up=()=>{ c.removeEventListener("pointermove",move); c.removeEventListener("pointerup",up); };
+        c.addEventListener("pointermove",move); c.addEventListener("pointerup",up);
+      });
+      mEl.appendChild(c);
+    }
+  }
+}
+/* ============ 物理 ============ */
+function step(dt){
+  heads.fill(-1);
+  for(let i=0;i<N;i++){
+    const cx=clamp((px[i]/RMAX)|0,0,cols-1), cy=clamp((py[i]/RMAX)|0,0,rows-1);
+    const c=cy*cols+cx; nexts[i]=heads[c]; heads[c]=i;
+  }
+  const fr=Math.pow(0.5,dt/HALF);
+  for(let i=0;i<N;i++){
+    let fx=0, fy=0;
+    const cx=clamp((px[i]/RMAX)|0,0,cols-1), cy=clamp((py[i]/RMAX)|0,0,rows-1);
+    for(let gy=cy-1;gy<=cy+1;gy++)for(let gx=cx-1;gx<=cx+1;gx++){
+      const wx=((gx%cols)+cols)%cols, wy=((gy%rows)+rows)%rows;
+      for(let j=heads[wy*cols+wx];j!==-1;j=nexts[j]){
+        if(j===i) continue;
+        const dx=wrapD(px[j]-px[i],W), dy=wrapD(py[j]-py[i],H);
+        const d2=dx*dx+dy*dy; if(d2>RMAX*RMAX||d2<1e-6) continue;
+        const d=Math.sqrt(d2), r=d/RMAX; let f;
+        if(r<BETA) f=r/BETA-1;
+        else f=A[sp[i]][sp[j]]*(1-Math.abs(2*r-1-BETA)/(1-BETA));
+        fx+=dx/d*f; fy+=dy/d*f;
+      }
+    }
+    if(mouse.on){
+      const dx=wrapD(mouse.x-px[i],W), dy=wrapD(mouse.y-py[i],H);
+      const d=Math.hypot(dx,dy);
+      if(d<160&&d>1){ const f=mouse.mode*2.2*(1-d/160); fx+=dx/d*f; fy+=dy/d*f; }
+    }
+    vx[i]=vx[i]*fr+fx*FORCE*dt; vy[i]=vy[i]*fr+fy*FORCE*dt;
+  }
+  for(let i=0;i<N;i++){
+    px[i]+=vx[i]*dt; py[i]+=vy[i]*dt;
+    if(px[i]<0)px[i]+=W; else if(px[i]>=W)px[i]-=W;
+    if(py[i]<0)py[i]+=H; else if(py[i]>=H)py[i]-=H;
+  }
+}
+function draw(){
+  ctx.fillStyle="rgba(5,6,12,"+TRAIL+")"; ctx.fillRect(0,0,W,H);
+  for(let i=0;i<N;i++) ctx.drawImage(sprites[sp[i]],px[i]-6,py[i]-6,12,12);
+}
+/* ============ 主循环 ============ */
+let frames=0, fpsT=performance.now(), fps=0;
+function loop(){
+  requestAnimationFrame(loop);
+  if(!paused){ step((1/60)*SPEED); draw(); }
+  frames++;
+  const now=performance.now();
+  if(now-fpsT>500){
+    fps=Math.round(frames*1000/(now-fpsT)); frames=0; fpsT=now;
+    let ke=0; for(let i=0;i<N;i+=7) ke+=Math.hypot(vx[i],vy[i]);
+    document.getElementById("hud").innerHTML=
+      "FPS <b>"+fps+"</b> · 粒子 <b>"+N+"</b> · 物种 <b>"+K+"</b> · 平均速度 <b>"+(ke/Math.ceil(N/7)).toFixed(0)+" px/s</b>"+
+      (paused?" · <b>已暂停</b>":"");
+  }
+}
+/* ============ 控件绑定 ============ */
+function bind(id,out,fmt,set){
+  const el=document.getElementById(id), o=document.getElementById(out);
+  const f=()=>{ o.textContent=fmt(+el.value); set(+el.value); };
+  el.addEventListener("input",f); f();
+}
+bind("pN","oN",v=>v,v=>{ N=v; initParticles(); });
+bind("pK","oK",v=>v,v=>setK(v));
+bind("pR","oR",v=>v,v=>{ RMAX=v; resize(); });
+bind("pB","oB",v=>(v/100).toFixed(2),v=>BETA=v/100);
+bind("pF","oF",v=>v,v=>FORCE=v);
+bind("pH","oH",v=>(v/100).toFixed(2)+"s",v=>HALF=v/100);
+bind("pS","oS",v=>(v/100).toFixed(1)+"x",v=>SPEED=v/100);
+bind("pT","oT",v=>v+"%",v=>TRAIL=v/100);
+document.getElementById("preset").addEventListener("change",e=>preset(e.target.value));
+const bPause=document.getElementById("bPause");
+function togglePause(){ paused=!paused; bPause.textContent=paused?"继续":"暂停"; bPause.classList.toggle("on",paused); }
+bPause.addEventListener("click",togglePause);
+document.getElementById("bRand").addEventListener("click",()=>preset("soup"));
+document.getElementById("bReset").addEventListener("click",initParticles);
+function download(name,blob){ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),3000); }
+function shot(){ cv.toBlob(b=>download("primordial_"+Date.now()+".png",b)); }
+document.getElementById("bShot").addEventListener("click",shot);
+function config(){ return {N,K,RMAX,BETA,FORCE,HALF,SPEED,TRAIL,A}; }
+document.getElementById("bExp").addEventListener("click",()=>download("primordial-config.json",new Blob([JSON.stringify(config(),null,2)],{type:"application/json"})));
+document.getElementById("bImp").addEventListener("click",()=>document.getElementById("fImp").click());
+document.getElementById("fImp").addEventListener("change",e=>{
+  const f=e.target.files[0]; if(!f) return;
+  f.text().then(t=>{ applyConfig(JSON.parse(t)); e.target.value=""; });
+});
+function applyConfig(c){
+  document.getElementById("pN").value=c.N; document.getElementById("pK").value=c.K;
+  document.getElementById("pR").value=c.RMAX; document.getElementById("pB").value=Math.round(c.BETA*100);
+  document.getElementById("pF").value=c.FORCE; document.getElementById("pH").value=Math.round(c.HALF*100);
+  document.getElementById("pS").value=Math.round(c.SPEED*100); document.getElementById("pT").value=Math.round(c.TRAIL*100);
+  ["pN","pK","pR","pB","pF","pH","pS","pT"].forEach(id=>document.getElementById(id).dispatchEvent(new Event("input")));
+  A=c.A; buildMatrixUI();
+}
+document.getElementById("bLink").addEventListener("click",()=>{
+  const hash=btoa(unescape(encodeURIComponent(JSON.stringify(config()))));
+  const url=location.origin+location.pathname+"#"+hash;
+  const done=()=>{ const b=document.getElementById("bLink"); b.textContent="已复制✓"; setTimeout(()=>b.textContent="复制种子链接",1500); };
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done,()=>fallbackCopy(url,done));
+  else fallbackCopy(url,done);
+});
+function fallbackCopy(t,done){ const ta=document.createElement("textarea"); ta.value=t; document.body.appendChild(ta); ta.select(); try{document.execCommand("copy");done();}catch(e){} ta.remove(); }
+/* ============ 鼠标 / 键盘 ============ */
+cv.addEventListener("contextmenu",e=>e.preventDefault());
+cv.addEventListener("pointerdown",e=>{ mouse.on=true; mouse.mode=e.button===2?-1:1; mouse.x=e.offsetX; mouse.y=e.offsetY; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove",e=>{ if(mouse.on){ mouse.x=e.offsetX; mouse.y=e.offsetY; } });
+cv.addEventListener("pointerup",()=>mouse.on=false);
+window.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT"||e.target.tagName==="SELECT") return;
+  if(e.code==="Space"){ e.preventDefault(); togglePause(); }
+  else if(e.key==="r"||e.key==="R") preset("soup");
+  else if(e.key==="s"||e.key==="S") shot();
+});
+window.addEventListener("resize",resize);
+/* ============ 启动 ============ */
+makeSprites();
+resize();
+initParticles();
+preset("soup");
+if(location.hash.length>1){ try{ applyConfig(JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(1)))))); }catch(e){} }
+loop();
+</script>
+</body>
+</html>
